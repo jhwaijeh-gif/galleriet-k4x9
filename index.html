@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THEARTCAP · Konceptdemo</title>
+<meta name="description" content="Konceptdemo av en ny förstasida för Theartcap. Handmålad originalkonst som poster och canvas.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ED7A45'/%3E%3C/svg%3E">
+<noscript><style>#preloader{display:none}</style></noscript>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+
+<style>
+/* =========================================================
+   DESIGN TOKENS (locked)
+   --bg-0:#0C0C0E      page / gallery wall
+   --bg-1:#121215      materia section
+   --ink:#F2EFE9       warm off-white text
+   --muted:rgba(242,239,233,.55)
+   --line:rgba(242,239,233,.10)
+   --accent:#ED7A45    ONLY accent (from Döden ut orange)
+   Chapter tints: #2B190C (döden ut) · #2B130D (silfverberg) · #0E2B26 (m3)
+   Radius 2px · Frames 1px solid rgba(255,255,255,.14) + shadow 0 40px 80px -24px rgba(0,0,0,.72)
+   ========================================================= */
+:root{
+  --bg-0:#0C0C0E;
+  --bg-1:#121215;
+  --ink:#F2EFE9;
+  --muted:rgba(242,239,233,.55);
+  --line:rgba(242,239,233,.10);
+  --accent:#ED7A45;
+  --frame-border:1px solid rgba(255,255,255,.14);
+  --frame-shadow:0 40px 80px -24px rgba(0,0,0,.72);
+  --nav-h:64px;
+  --ease:cubic-bezier(.66,0,.34,1); /* CSS twin of power3.inOut */
+}
+
+*,*::before,*::after{box-sizing:border-box;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  margin:0;
+  background:var(--bg-0);
+  color:var(--ink);
+  font-family:'Inter',system-ui,sans-serif;
+  font-weight:400;
+  line-height:1.5;
+  overflow-x:clip;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+img{display:block;max-width:100%;height:auto;}
+a{color:inherit;text-decoration:none;}
+
+/* Typographic primitives ---------------------------------- */
+.mono{
+  font-family:'JetBrains Mono',ui-monospace,monospace;
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:.16em;
+  line-height:1.4;
+}
+.mono-sm{
+  font-family:'JetBrains Mono',ui-monospace,monospace;
+  font-size:10px;
+  text-transform:uppercase;
+  letter-spacing:.16em;
+  line-height:1.4;
+}
+.accent{color:var(--accent);}
+.muted{color:var(--muted);}
+
+.display{
+  font-family:'Anton',sans-serif;
+  font-weight:400;
+  text-transform:uppercase;
+  letter-spacing:.005em;
+  margin:0;
+}
+
+/* Char-split helpers -------------------------------------- */
+/* padding-block + negative margin-block: taller clip window so
+   Swedish diacritics (Å-ring, Ä/Ö-dots) are not cut by the tight
+   line-heights, while the visual rhythm stays identical */
+.line-mask{overflow:hidden;display:block;padding-block:.18em;margin-block:-.18em;}
+/* flex column: sibling masks' negative margins must not collapse, keeps .92 rhythm exact */
+.hero__title,.chapter__title,.materia__title{display:flex;flex-direction:column;}
+.char{display:inline-block;will-change:transform;}
+/* preserve spaces between split words */
+.char.space{width:.28em;}
+
+/* =========================================================
+   FILM GRAIN + SPOTLIGHT
+   ========================================================= */
+.grain{
+  position:fixed;
+  inset:0;
+  z-index:9000;
+  pointer-events:none;
+  opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* =========================================================
+   CHAPTER TINT LAYERS (fixed, crossfade via opacity)
+   ========================================================= */
+.tint{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  opacity:0;
+  pointer-events:none;
+  will-change:opacity;
+}
+.tint-doden{background:#2B190C;}
+.tint-silf{background:#2B130D;}
+.tint-m3{background:#0E2B26;}
+
+/* =========================================================
+   PRELOADER
+   ========================================================= */
+.preloader{
+  position:fixed;
+  inset:0;
+  z-index:10000;
+  background:var(--bg-0);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:26px;
+}
+.preloader__logo{height:32px;width:auto;opacity:.92;}
+.preloader__counter{
+  font-family:'JetBrains Mono',ui-monospace,monospace;
+  font-size:11px;
+  letter-spacing:.16em;
+  color:var(--muted);
+}
+.preloader__bar{
+  width:180px;
+  height:1px;
+  background:var(--line);
+  position:relative;
+  overflow:hidden;
+}
+.preloader__bar span{
+  position:absolute;
+  inset:0;
+  background:var(--accent);
+  transform:scaleX(0);
+  transform-origin:left center;
+}
+
+/* =========================================================
+   NAV
+   ========================================================= */
+.nav{
+  position:fixed;
+  top:0;left:0;right:0;
+  z-index:300; /* stacks above all page content incl. hero art */
+  height:var(--nav-h);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 clamp(20px,4vw,56px);
+  transition:background .4s var(--ease), backdrop-filter .4s var(--ease), border-color .4s var(--ease);
+  border-bottom:1px solid transparent;
+}
+.nav.is-scrolled{
+  background:rgba(12,12,14,.72);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.nav__logo{height:20px;width:auto;cursor:pointer;}
+.nav__links{
+  display:flex;
+  align-items:center;
+  gap:28px;
+}
+.nav__links a{color:var(--muted);transition:color .25s var(--ease);}
+.nav__links a:hover{color:var(--ink);}
+.nav__links a.nav__store{color:var(--accent);}
+.nav__links a.nav__store:hover{color:var(--accent);opacity:.8;}
+
+/* =========================================================
+   HERO
+   ========================================================= */
+.hero{
+  position:relative;
+  min-height:100vh;
+  min-height:100svh;
+  z-index:1;
+  display:flex;
+  align-items:flex-start; /* text cluster anchors high, collage hangs below */
+  justify-content:center;
+  overflow:hidden;
+}
+.hero__spotlight{
+  position:absolute;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background:radial-gradient(ellipse 70% 60% at 50% 38%, rgba(255,250,240,.06), transparent 60%);
+}
+.hero__inner{
+  position:relative;
+  z-index:3; /* the sentence always wins over the collage */
+  width:100%;
+  max-width:1400px;
+  padding:calc(var(--nav-h) + 10vh) clamp(20px,4vw,56px) 0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+}
+.hero__eyebrow{
+  color:var(--accent);
+  margin-bottom:clamp(24px,4vh,44px);
+  will-change:transform,opacity;
+}
+.hero__title{
+  position:relative;
+  z-index:1;
+  font-size:clamp(64px,13vw,170px);
+  line-height:.92;
+  color:var(--ink);
+  will-change:transform;
+}
+.hero__title .line-mask{margin-inline:auto;} /* inline only: must not override the mask's negative margin-block */
+.hero__art{
+  position:absolute;
+  z-index:2;
+  top:63vh; /* drops fully below the sentence: at rest no text touches the art */
+  left:50%;
+  width:clamp(280px,34vw,480px);
+  transform:translateX(-50%);
+  transform-origin:top center; /* zoom-out never lifts the top edge into the text */
+  border-radius:2px;
+  border:var(--frame-border);
+  box-shadow:var(--frame-shadow);
+  will-change:transform;
+}
+/* Flanker cutouts: same-facing gallery row, sizes staggered on purpose.
+   NEVER mirror these (no scaleX(-1)), artwork integrity. rotate is allowed. */
+.hero__side{
+  position:absolute;
+  z-index:1; /* below headline text (z3) and center art (z2) */
+  will-change:transform;
+}
+.hero__side img{
+  width:auto;
+  will-change:transform,opacity;
+}
+.hero__side--left{left:3.5vw;top:33vh;}   /* vertical center ~55vh at 44vh height */
+.hero__side--left img{height:44vh;rotate:-2deg;}
+.hero__side--right{right:3.5vw;top:41vh;} /* vertical center ~60vh at 38vh height */
+.hero__side--right img{height:38vh;rotate:2.5deg;}
+.hero__sub{
+  position:relative;
+  z-index:3;
+  margin-top:28px; /* directly beneath the H1 */
+  max-width:44ch;
+  font-size:15px;
+  line-height:1.55;
+  color:var(--muted);
+  will-change:transform,opacity;
+}
+.hero__scroll{
+  position:absolute;
+  left:4vw; /* bottom-left, mirrors the DÖDEN UT meta at bottom-right */
+  bottom:clamp(20px,4vh,40px);
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:12px;
+  z-index:4;
+}
+.hero__scroll .cue-line{
+  width:1px;
+  height:44px;
+  background:var(--accent);
+  transform-origin:top center;
+  will-change:transform;
+}
+.hero__meta{
+  position:absolute;
+  right:clamp(20px,4vw,56px);
+  bottom:clamp(20px,4vh,40px);
+  color:var(--muted);
+  z-index:4;
+}
+
+/* =========================================================
+   VERKEN · chapters
+   ========================================================= */
+.verken{position:relative;z-index:1;}
+.chapter{
+  position:relative;
+  min-height:100vh;
+  min-height:100svh;
+  display:flex;
+  align-items:center;
+  padding:clamp(80px,12vh,140px) clamp(20px,4vw,56px);
+  overflow:hidden;
+}
+.chapter__grid{
+  position:relative;
+  width:100%;
+  max-width:1360px;
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:52% 48%;
+  align-items:center;
+  gap:clamp(32px,5vw,80px);
+}
+.chapter--mirror .chapter__grid{grid-template-columns:48% 52%;}
+.chapter__media{display:flex;justify-content:center;}
+.chapter--mirror .chapter__media{order:2;}
+.chapter__art{
+  max-height:78vh;
+  width:auto;
+  max-width:100%;
+  border-radius:2px;
+  border:var(--frame-border);
+  box-shadow:var(--frame-shadow);
+  will-change:transform,clip-path;
+}
+.chapter__text{max-width:520px;}
+.chapter--mirror .chapter__text{order:1;}
+.chapter__index{
+  display:block;
+  font-family:'Anton',sans-serif;
+  font-size:clamp(56px,7vw,104px);
+  line-height:1;
+  color:transparent;
+  -webkit-text-stroke:1.5px var(--accent);
+  margin-bottom:16px;
+}
+@supports not (-webkit-text-stroke:1px black){
+  .chapter__index{color:var(--accent);}
+}
+.chapter__cat{
+  color:var(--muted);
+  display:block;
+  margin-bottom:20px;
+}
+.chapter__title{
+  font-size:clamp(48px,7.5vw,112px);
+  line-height:.94;
+  color:var(--ink);
+  margin-bottom:28px;
+}
+.chapter__title .line-mask{display:block;}
+.chapter__meta{
+  display:block;
+  font-family:'JetBrains Mono',ui-monospace,monospace;
+  font-size:12px;
+  text-transform:uppercase;
+  letter-spacing:.16em;
+  line-height:1.4;
+  color:var(--muted);
+  margin-bottom:14px;
+  will-change:transform,opacity;
+}
+.chapter__price{
+  color:var(--ink);
+  display:block;
+  margin-bottom:28px;
+  will-change:transform,opacity;
+}
+.chapter__link{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  color:var(--accent);
+  border-bottom:1px solid var(--accent);
+  padding-bottom:4px;
+  will-change:transform,opacity;
+  /* hover via filter: opacity belongs to the scrubbed reveal, CSS must not fight it */
+  transition:filter .25s var(--ease);
+}
+.chapter__link:hover{filter:brightness(.7);}
+
+/* =========================================================
+   MATERIA
+   ========================================================= */
+.materia{
+  position:relative;
+  z-index:1;
+  min-height:100vh;
+  min-height:100svh;
+  background:var(--bg-1);
+  display:flex;
+  align-items:center;
+  overflow:hidden;
+  padding:clamp(80px,12vh,140px) clamp(20px,4vw,56px);
+}
+.materia__outline{
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  font-family:'Anton',sans-serif;
+  text-transform:uppercase;
+  font-size:20vw;
+  line-height:1;
+  white-space:nowrap;
+  color:transparent;
+  -webkit-text-stroke:1px rgba(242,239,233,.22);
+  z-index:0;
+  pointer-events:none;
+  will-change:transform;
+}
+.materia__inner{
+  /* static on desktop: absolute children anchor to .materia (full-height section) */
+  width:100%;
+  max-width:1360px;
+  margin:0 auto;
+}
+.materia__cutout{
+  position:absolute;
+  z-index:2;
+  will-change:transform;
+  filter:none;
+}
+.materia__cutout--main{
+  /* static top (no transform): 16vh + 68vh = 84vh bottom, i.e. vertically
+     centered without translateY(-50%), which the yPercent tween would stomp */
+  top:16vh;
+  right:2vw;
+  max-height:68vh;
+  width:auto;
+}
+.materia__cutout--sub{
+  bottom:6vh;
+  left:4vw;
+  max-height:28vh;
+  width:auto;
+  z-index:1; /* below text (z3), above outline (z0), never over the copy */
+}
+.materia__shadow{
+  position:absolute;
+  z-index:1;
+  top:calc(50% + 34vh);
+  right:9vw;
+  width:min(30vw,360px);
+  height:80px;
+  background:radial-gradient(ellipse at center, rgba(0,0,0,.7), transparent 70%);
+  filter:blur(24px);
+  will-change:transform;
+  pointer-events:none;
+}
+.materia__text{
+  position:absolute;
+  left:4vw;
+  top:22vh;
+  z-index:3;
+  max-width:560px;
+}
+.materia__label{color:var(--accent);display:block;margin-bottom:20px;}
+.materia__title{
+  font-size:clamp(40px,5.5vw,84px);
+  line-height:.96;
+  color:var(--ink);
+  margin-bottom:26px;
+}
+.materia__title .line-mask{display:block;}
+.materia__body{
+  font-size:15px;
+  line-height:1.6;
+  color:var(--muted);
+  max-width:40ch;
+}
+
+/* =========================================================
+   OM
+   ========================================================= */
+.om{
+  position:relative;
+  z-index:1;
+  padding:26vh clamp(20px,4vw,56px);
+  display:flex;
+  justify-content:center;
+}
+.om__inner{
+  max-width:720px;
+  text-align:center;
+  will-change:transform,opacity;
+}
+.om__label{color:var(--accent);display:block;margin-bottom:28px;}
+.om__text{
+  font-family:'Inter',sans-serif;
+  font-weight:400;
+  font-size:clamp(22px,2.6vw,34px);
+  line-height:1.5;
+  color:var(--ink);
+}
+
+/* =========================================================
+   CTA
+   ========================================================= */
+.cta{
+  position:relative;
+  z-index:1;
+  padding:clamp(100px,18vh,220px) clamp(20px,4vw,56px);
+  text-align:center;
+}
+.cta__link{
+  display:inline-flex;
+  align-items:baseline;
+  gap:.2em;
+  font-family:'Anton',sans-serif;
+  text-transform:uppercase;
+  font-size:clamp(44px,8vw,120px);
+  line-height:1;
+  color:var(--ink);
+  transition:color .3s var(--ease);
+}
+.cta__link .cta__arrow{
+  display:inline-block;
+  transition:transform .3s var(--ease);
+}
+.cta__link:hover{color:var(--accent);}
+.cta__link:hover .cta__arrow{transform:translateX(12px);}
+.cta__sub{
+  display:block;
+  margin-top:28px;
+  color:var(--muted);
+}
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+.footer{
+  position:relative;
+  z-index:1;
+  border-top:1px solid var(--line);
+  padding:40px clamp(20px,4vw,56px);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+}
+.footer__logo{height:14px;width:auto;}
+.footer__mid{color:var(--muted);}
+.footer__mail{color:var(--muted);transition:color .25s var(--ease);}
+.footer__mail:hover{color:var(--accent);}
+
+/* anchor targets clear the fixed nav on native jumps (no-JS / reduced motion) */
+#verken,#canvas,#om{scroll-margin-top:var(--nav-h);}
+
+/* =========================================================
+   RESPONSIVE · short desktop viewports (<=900px tall):
+   compact hero stack so eyebrow + H1 + sub always fit
+   ========================================================= */
+@media(max-height:900px) and (min-width:821px){
+  .hero__title{font-size:clamp(56px,11vw,140px);}
+  .hero__art{width:min(clamp(280px,34vw,480px),46vh);}
+  .hero__eyebrow{margin-bottom:clamp(12px,2.5vh,32px);}
+}
+/* very short laptops (e.g. 1366x768): tighter H1 so the center art
+   (top 56vh) never reaches the headline */
+@media(max-height:800px) and (min-width:821px){
+  .hero__title{font-size:clamp(52px,10vw,118px);}
+}
+
+/* =========================================================
+   RESPONSIVE · mobile 375px, zero horizontal overflow
+   ========================================================= */
+@media(max-width:820px){
+  .nav__links a.nav__anchor{display:none;}
+  /* permanent scrim: transparent nav is illegible over bright artwork */
+  .nav{
+    background:rgba(12,12,14,.72);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line);
+  }
+
+  /* HERO · one exact screen, everything visible, no dead scroll */
+  .hero{height:100svh;min-height:0;}
+  .hero__title{font-size:clamp(44px,16vw,88px);}
+  .hero__art{width:44vw;top:50vh;}
+  .hero__sub{margin-top:20px;}
+  /* flankers sit just inside the edges (a hint of crop at most), below the text;
+     any grazing of the center art layers BEHIND it (flankers z1 < art z2) */
+  .hero__side--left{left:-2vw;top:48vh;}
+  .hero__side--left img{height:23vh;}
+  .hero__side--right{right:-2vw;top:52vh;}
+  .hero__side--right img{height:20vh;}
+  .hero__meta{display:none;}
+
+  .chapter{min-height:auto;padding:12vh clamp(20px,6vw,40px);}
+  /* TEXT FIRST, then artwork, then meta/price/link: the hero's Döden ut and
+     chapter 01's Döden ut are separated by the 01 + MUSIK + DÖDEN UT block,
+     so it reads as a reveal, not a repeat */
+  .chapter__grid,
+  .chapter--mirror .chapter__grid{
+    display:flex;
+    flex-direction:column;
+    gap:0;
+  }
+  .chapter__text,
+  .chapter--mirror .chapter__text{display:contents;}
+  .chapter__index{order:1;}
+  .chapter__cat{order:2;}
+  .chapter__title{order:3;}
+  .chapter__media,
+  .chapter--mirror .chapter__media{order:4;margin:6px 0 30px;}
+  .chapter__meta{order:5;}
+  .chapter__price{order:6;}
+  .chapter__link{order:7;align-self:flex-start;}
+  .chapter__art{max-height:56vh;}
+
+  .materia{min-height:auto;padding:16vh clamp(20px,6vw,40px);}
+  .materia__outline{font-size:34vw;}
+  .materia__inner{display:flex;flex-direction:column;gap:40px;}
+  .materia__text{position:static;max-width:100%;order:1;}
+  .materia__cutout--main{
+    position:relative;
+    top:auto;right:auto;
+    transform:none;
+    max-height:48vh;
+    margin:0 auto;
+    order:2;
+  }
+  .materia__cutout--sub{display:none;}
+  .materia__shadow{display:none;}
+
+  .om{padding:18vh clamp(20px,6vw,40px);}
+
+  .footer{
+    flex-direction:column;
+    text-align:center;
+    gap:18px;
+  }
+}
+
+/* =========================================================
+   REDUCED MOTION · static, everything visible
+   ========================================================= */
+@media(prefers-reduced-motion:reduce){
+  .preloader{display:none;}
+  .hero__scroll .cue-line{animation:none;}
+  *{scroll-behavior:auto;}
+}
+</style>
+</head>
+<body>
+
+<!-- FILM GRAIN -->
+<div class="grain" aria-hidden="true"></div>
+
+<!-- CHAPTER TINT LAYERS -->
+<div class="tint tint-doden" aria-hidden="true"></div>
+<div class="tint tint-silf" aria-hidden="true"></div>
+<div class="tint tint-m3" aria-hidden="true"></div>
+
+<!-- ================= PRELOADER ================= -->
+<div class="preloader" id="preloader">
+  <img class="preloader__logo" src="assets/logo-white.png" width="2874" height="478" alt="Theartcap">
+  <div class="preloader__counter" id="preCounter">000</div>
+  <div class="preloader__bar"><span id="preBar"></span></div>
+</div>
+
+<!-- ================= NAV ================= -->
+<nav class="nav" id="nav">
+  <img class="nav__logo" id="navLogo" src="assets/logo-white.png" width="2874" height="478" alt="Theartcap">
+  <div class="nav__links mono">
+    <a class="nav__anchor" href="#verken">Verken</a>
+    <a class="nav__anchor" href="#canvas">Canvas</a>
+    <a class="nav__anchor" href="#om">Om</a>
+    <a class="nav__store" href="https://www.theartcap.se" target="_blank" rel="noopener">Theartcap.se ↗</a>
+  </div>
+</nav>
+
+<!-- ================= HERO ================= -->
+<header class="hero" id="hero">
+  <div class="hero__spotlight" aria-hidden="true"></div>
+
+  <!-- collage flankers (desktop only, never mirrored) -->
+  <div class="hero__side hero__side--left" id="heroSideLeft">
+    <img src="assets/sthlm-side.webp" width="932" height="1600" loading="eager"
+         alt="Canvastavlan Sthlms Stolthet i vinkel">
+  </div>
+  <div class="hero__side hero__side--right" id="heroSideRight">
+    <img src="assets/mrs-m-side.webp" width="932" height="1600" loading="eager"
+         alt="Canvastavlan Mrs M i vinkel">
+  </div>
+
+  <!-- center artwork, drops below the sentence -->
+  <img class="hero__art" id="heroArt" src="assets/doden-ut.webp" width="1122" height="1397"
+       loading="eager" fetchpriority="high"
+       alt="Målningen Döden ut, tre figurer i svart mot orange bakgrund">
+
+  <div class="hero__inner">
+    <p class="hero__eyebrow mono" id="heroEyebrow">Handmålad originalkonst</p>
+    <h1 class="hero__title display" id="heroTitle" aria-label="Återupplev känslan.">
+      <span class="line-mask"><span class="split" data-text="ÅTERUPPLEV" aria-hidden="true">ÅTERUPPLEV</span></span>
+      <span class="line-mask"><span class="split" data-text="KÄNSLAN." aria-hidden="true">KÄNSLAN.</span></span>
+    </h1>
+    <p class="hero__sub" id="heroSub">Originalmålningar av ögonblicken du minns. Tryckta som poster och canvas.</p>
+  </div>
+
+  <div class="hero__scroll">
+    <span class="mono muted">Skrolla</span>
+    <span class="cue-line" id="cueLine" aria-hidden="true"></span>
+  </div>
+  <span class="hero__meta mono-sm">Döden ut · Nyhet</span>
+</header>
+
+<!-- ================= VERKEN ================= -->
+<main class="verken" id="verken">
+
+  <!-- Chapter 01 · MUSIK · DÖDEN UT -->
+  <section class="chapter" data-tint="doden">
+    <div class="chapter__grid">
+      <div class="chapter__media">
+        <img class="chapter__art" src="assets/doden-ut.webp" width="1122" height="1397" loading="lazy"
+             alt="Målningen Döden ut, tre figurer i svart mot orange bakgrund">
+      </div>
+      <div class="chapter__text">
+        <span class="chapter__index" aria-hidden="true">01</span>
+        <span class="chapter__cat mono">Musik</span>
+        <h2 class="chapter__title display" aria-label="Döden ut">
+          <span class="line-mask"><span class="split" data-text="DÖDEN UT" aria-hidden="true">DÖDEN UT</span></span>
+        </h2>
+        <span class="chapter__meta">BANDET LOVET</span>
+        <span class="chapter__price mono">Poster från 350 kr · Canvas 1 500 kr</span>
+        <a class="chapter__link mono" href="https://www.theartcap.se/products/lovet-doden-ut" target="_blank" rel="noopener">Se i butiken ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chapter 02 · HOCKEY · OH AH SILFVERBERG (mirror) -->
+  <section class="chapter chapter--mirror" data-tint="silf">
+    <div class="chapter__grid">
+      <div class="chapter__media">
+        <img class="chapter__art" src="assets/silfverberg.webp" width="1279" height="1600" loading="lazy"
+             alt="Målningen Oh ah Silfverberg, hockeyspelare som firar i graffitistil">
+      </div>
+      <div class="chapter__text">
+        <span class="chapter__index" aria-hidden="true">02</span>
+        <span class="chapter__cat mono">Hockey</span>
+        <h2 class="chapter__title display" aria-label="Oh ah Silfverberg">
+          <span class="line-mask"><span class="split" data-text="OH AH" aria-hidden="true">OH AH</span></span>
+          <span class="line-mask"><span class="split" data-text="SILFVERBERG" aria-hidden="true">SILFVERBERG</span></span>
+        </h2>
+        <span class="chapter__meta">JAKOB SILFVERBERG · BRYNÄS</span>
+        <span class="chapter__price mono">Poster från 350 kr · Canvas 1 500 kr</span>
+        <a class="chapter__link mono" href="https://www.theartcap.se/products/oh-ah-silfverberg-1" target="_blank" rel="noopener">Se i butiken ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chapter 03 · MOTOR · GRÖN M3 (endast poster) -->
+  <section class="chapter" data-tint="m3">
+    <div class="chapter__grid">
+      <div class="chapter__media">
+        <img class="chapter__art" src="assets/gron-m3.webp" width="1414" height="1415" loading="lazy"
+             alt="Målningen Grön M3, en grön bilfront i sprayfärg">
+      </div>
+      <div class="chapter__text">
+        <span class="chapter__index" aria-hidden="true">03</span>
+        <span class="chapter__cat mono">Motor</span>
+        <h2 class="chapter__title display" aria-label="Grön M3">
+          <span class="line-mask"><span class="split" data-text="GRÖN M3" aria-hidden="true">GRÖN M3</span></span>
+        </h2>
+        <span class="chapter__meta">BMW M3 · URBAN GRAFFITI</span>
+        <span class="chapter__price mono">Poster från 350 kr</span>
+        <a class="chapter__link mono" href="https://www.theartcap.se/products/gron-m3" target="_blank" rel="noopener">Se i butiken ↗</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ================= MATERIA ================= -->
+<section class="materia" id="canvas">
+  <span class="materia__outline" id="materiaOutline" aria-hidden="true">CANVAS</span>
+  <div class="materia__inner">
+    <div class="materia__text">
+      <span class="materia__label mono">Materia</span>
+      <h2 class="materia__title display" aria-label="Gjord för att ta plats.">
+        <span class="line-mask"><span class="split" data-text="GJORD FÖR" aria-hidden="true">GJORD FÖR</span></span>
+        <span class="line-mask"><span class="split" data-text="ATT TA PLATS." aria-hidden="true">ATT TA PLATS.</span></span>
+      </h2>
+      <p class="materia__body">Varje verk finns som poster i tre storlekar. Utvalda verk spänns som canvas med synligt djup. Poster från 350 kr. Canvas 1 500 kr.</p>
+    </div>
+    <div class="materia__shadow" id="materiaShadow" aria-hidden="true"></div>
+    <img class="materia__cutout materia__cutout--main" id="cutoutMain" src="assets/silfverberg-side.webp"
+         width="932" height="1600" loading="lazy"
+         alt="Canvasen Oh ah Silfverberg sedd från sidan med synligt djup">
+    <img class="materia__cutout materia__cutout--sub" id="cutoutSub" src="assets/doden-ut-side.webp"
+         width="858" height="1472" loading="lazy"
+         alt="Canvastavlan Döden ut i vinkel som visar djupet">
+  </div>
+</section>
+
+<!-- ================= OM ================= -->
+<section class="om" id="om">
+  <div class="om__inner">
+    <span class="om__label mono">Om Theartcap</span>
+    <p class="om__text">Theartcap grundades 2025 av Vilgot Sundin. Konst som låter dig återuppleva känslan av dina största sportminnen.</p>
+  </div>
+</section>
+
+<!-- ================= CTA ================= -->
+<section class="cta">
+  <a class="cta__link" href="https://www.theartcap.se" target="_blank" rel="noopener">
+    Se hela kollektionen <span class="cta__arrow">→</span>
+  </a>
+  <span class="cta__sub mono">Theartcap.se</span>
+</section>
+
+<!-- ================= FOOTER ================= -->
+<footer class="footer">
+  <img class="footer__logo" src="assets/logo-white.png" width="2874" height="478" alt="Theartcap">
+  <span class="footer__mid mono-sm">Konceptdemo för Theartcap av Ikapp</span>
+  <a class="footer__mail mono-sm" href="mailto:jude@ikapp.ai">Jude@ikapp.ai</a>
+</footer>
+
+<!-- ================= SCRIPTS ================= -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script>
+/* =========================================================
+   CONSTANTS
+   ========================================================= */
+const EASE = 'power3.inOut';               // everywhere except the two power4 wipes
+const DUR  = { fast:.3, base:.6, slow:1.1 };
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Manual char-splitting (no SplitText plugin).
+   Wraps each character of data-text in a <span class="char">, spaces get a spacer. */
+function splitChars(el){
+  const text = el.getAttribute('data-text') || '';
+  const frag = document.createDocumentFragment();
+  for(const ch of text){
+    const span = document.createElement('span');
+    if(ch === ' '){
+      span.className = 'char space';
+      span.innerHTML = '&nbsp;';
+    }else{
+      span.className = 'char';
+      span.textContent = ch;
+    }
+    frag.appendChild(span);
+  }
+  el.textContent = '';
+  el.appendChild(frag);
+  return el.querySelectorAll('.char:not(.space)');
+}
+// pre-split every headline once, keep the char nodelists keyed by element
+const splitMap = new Map();
+document.querySelectorAll('.split').forEach(el => splitMap.set(el, splitChars(el)));
+function charsOf(el){ return splitMap.get(el) || []; }
+
+/* =========================================================
+   REDUCED MOTION / NO-JS PATH
+   Ensure everything is visible statically, no pins, no Lenis.
+   (Initial hidden states are set via gsap.set below only when motion is on,
+    so without this branch content still shows.)
+   ========================================================= */
+if(reduceMotion){
+  const pre = document.getElementById('preloader');
+  if(pre) pre.style.display = 'none';
+}else if(window.gsap && window.ScrollTrigger && window.Lenis){
+  initMotion();
+}else{
+  // CDN failure: skip all motion, show the page statically
+  const pre = document.getElementById('preloader');
+  if(pre) pre.style.display = 'none';
+}
+
+function initMotion(){
+  gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.config({ ignoreMobileResize:true });
+
+  /* ---------- LENIS ---------- */
+  const lenis = new Lenis({ lerp:.11, wheelMultiplier:1, smoothWheel:true });
+  lenis.stop(); // locked until preloader releases
+  lenis.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add((t)=> lenis.raf(t*1000));
+  gsap.ticker.lagSmoothing(0);
+
+  /* Lenis-powered anchor scrolling. Pinned targets (#verken, #canvas) land
+     inside the pin at 85% scrub so the reveal reads settled, not empty. */
+  const navH = 64;
+  const pinTargets = {}; // filled when the pinned ScrollTriggers are built
+  document.querySelectorAll('a[href^="#"]').forEach(a=>{
+    a.addEventListener('click', (e)=>{
+      const id = a.getAttribute('href');
+      const target = document.querySelector(id);
+      if(!target) return;
+      e.preventDefault();
+      const st = pinTargets[id];
+      if(st){ lenis.scrollTo(st.start + (st.end - st.start) * 0.85, { duration:1.1 }); }
+      else  { lenis.scrollTo(target, { offset:-navH, duration:1.1 }); }
+    });
+  });
+  document.getElementById('navLogo').addEventListener('click', ()=> lenis.scrollTo(0, { duration:1.1 }));
+
+  /* =========================================================
+     INITIAL HIDDEN STATES (via gsap.set, never CSS)
+     ========================================================= */
+  const heroTitleChars = [...charsOf(document.querySelector('#heroTitle .split[data-text="ÅTERUPPLEV"]')),
+                          ...charsOf(document.querySelector('#heroTitle .split[data-text="KÄNSLAN."]'))];
+  gsap.set(heroTitleChars, { yPercent:135 });
+  gsap.set(['#heroEyebrow','#heroSub'], { opacity:0, y:24 });
+  // center-x via GSAP percent channel (CSS translateX(-50%) stays as no-JS fallback)
+  gsap.set('#heroArt', { xPercent:-50, x:0, y:0, scale:1.30 });
+  gsap.set('.hero__side img', { opacity:0, y:30 });
+
+  // chapter reveal states
+  document.querySelectorAll('.chapter').forEach(ch=>{
+    gsap.set(ch.querySelector('.chapter__art'), { clipPath:'inset(14%)', scale:1.06 });
+    ch.querySelectorAll('.chapter__title .split').forEach(s=> gsap.set(charsOf(s), { yPercent:135 }));
+    gsap.set([ch.querySelector('.chapter__meta'), ch.querySelector('.chapter__price'), ch.querySelector('.chapter__link')], { opacity:0, y:20 });
+  });
+
+  // materia states
+  document.querySelectorAll('.materia__title .split').forEach(s=> gsap.set(charsOf(s), { yPercent:135 }));
+
+  // om states
+  gsap.set('#om .om__inner', { opacity:0, y:40 });
+
+  /* =========================================================
+     PRELOADER
+     ========================================================= */
+  const counterEl = document.getElementById('preCounter');
+  const barEl     = document.getElementById('preBar');
+  const counter   = { v:0 };
+  let counterDone = false;
+  let imgDone     = false;
+  const startTime = performance.now();
+
+  // hard scroll lock while the preloader holds the page
+  document.documentElement.style.overflow = 'hidden';
+
+  const heroImg = document.getElementById('heroArt');
+  // decode the hero image before releasing
+  heroImg.decode().then(()=>{ imgDone = true; tryRelease(); })
+                  .catch(()=>{ imgDone = true; tryRelease(); });
+
+  gsap.to(counter, {
+    v:100, duration:1.7, ease:'none',
+    onUpdate:()=>{
+      const val = Math.round(counter.v);
+      counterEl.textContent = String(val).padStart(3,'0');
+    },
+    onComplete:()=>{ counterDone = true; tryRelease(); }
+  });
+  gsap.to(barEl, { scaleX:1, duration:1.7, ease:'none' });
+
+  function tryRelease(){
+    if(!counterDone || !imgDone) return;
+    const elapsed = performance.now() - startTime;
+    const wait = Math.max(0, 1900 - elapsed); // min total 1.9s
+    gsap.delayedCall(wait/1000, releasePreloader);
+  }
+
+  let released = false;
+  function releasePreloader(){
+    if(released) return;
+    released = true;
+    const tl = gsap.timeline({
+      onComplete:()=>{
+        document.getElementById('preloader').style.display = 'none';
+        document.documentElement.style.overflow = '';
+        lenis.start();
+        ScrollTrigger.refresh();
+      }
+    });
+    // preloader wipe (power4.inOut ONLY)
+    tl.to('#preloader', { yPercent:-100, duration:1.0, ease:'power4.inOut' });
+    // hero intro begins at 60% of the wipe
+    tl.add(heroIntro(), 0.6);
+  }
+  // watchdog: never trap the user behind the preloader (released-guard makes this safe)
+  gsap.delayedCall(6, releasePreloader);
+
+  /* =========================================================
+     HERO · intro + scrubbed pin
+     ========================================================= */
+  function heroIntro(){
+    const tl = gsap.timeline();
+    tl.to(heroTitleChars, { yPercent:0, duration:DUR.slow, ease:EASE, stagger:.035 }, 0);
+    tl.to('#heroEyebrow', { opacity:1, y:0, duration:DUR.base, ease:EASE }, .1);
+    tl.to('#heroSub', { opacity:1, y:0, duration:DUR.base, ease:EASE }, .45);
+    // flankers rise in after the H1 chars
+    tl.to('.hero__side img', { opacity:1, y:0, duration:DUR.slow, ease:EASE, stagger:.12 }, .5);
+    return tl;
+  }
+
+  // scroll cue pulse (transform only)
+  gsap.to('#cueLine', {
+    scaleY:.35, transformOrigin:'top center',
+    duration:1.1, ease:EASE, repeat:-1, yoyo:true
+  });
+
+  // Hero scroll behavior lives in the matchMedia contexts below:
+  // desktop = pinned zoom scrub, mobile = NO pin + exit parallax (1:1 scroll).
+
+  /* =========================================================
+     VERKEN · three pinned chapters + tint crossfades
+     (gsap.matchMedia: modes rebuild on resize/rotate)
+     ========================================================= */
+  const tints = {
+    doden:'.tint-doden', silf:'.tint-silf', m3:'.tint-m3'
+  };
+  function fadeTint(activeSel){
+    Object.values(tints).forEach(sel=>{
+      gsap.to(sel, { opacity: sel===activeSel ? .55 : 0, duration:DUR.slow, ease:EASE });
+    });
+  }
+  const clearTints = ()=> Object.values(tints).forEach(sel=> gsap.to(sel, { opacity:0, duration:DUR.base, ease:EASE }));
+
+  // clear all tints when scrolling past the verken block OR back up to the hero (all modes)
+  ScrollTrigger.create({
+    trigger:'#verken', start:'top 80%', end:'bottom 60%',
+    onLeave:clearTints,
+    onLeaveBack:clearTints
+  });
+
+  const materiaTitleChars = [];
+  document.querySelectorAll('.materia__title .split').forEach(s=> materiaTitleChars.push(...charsOf(s)));
+
+  const mm = gsap.matchMedia();
+
+  mm.add('(min-width:821px)', ()=>{
+    // desktop hero pin: artwork scale 1.30 -> 1.0, subtle y drift, H1 parallax up
+    const heroPin = gsap.timeline({
+      scrollTrigger:{
+        trigger:'#hero',
+        start:'top top',
+        end:'+=160%',
+        scrub:true,
+        pin:true,
+        anticipatePin:1,
+        invalidateOnRefresh:true
+      }
+    });
+    heroPin.to('#heroArt', { scale:1.0, y:()=> -window.innerHeight * 0.03, ease:EASE }, 0);
+    heroPin.to('#heroTitle', { yPercent:-12, ease:EASE }, 0);
+    // flanker parallax: opposite directions on the wrappers (intro animates the imgs)
+    heroPin.fromTo('#heroSideLeft',  { y:()=> window.innerHeight * .04 }, { y:()=> -window.innerHeight * .06, ease:'none' }, 0);
+    heroPin.fromTo('#heroSideRight', { y:()=> -window.innerHeight * .03 }, { y:()=> window.innerHeight * .05, ease:'none' }, 0);
+
+    // desktop: pinned, scrubbed reveals
+    document.querySelectorAll('.chapter').forEach((ch, i)=>{
+      const art    = ch.querySelector('.chapter__art');
+      const grid   = ch.querySelector('.chapter__grid');
+      const titleChars = [];
+      ch.querySelectorAll('.chapter__title .split').forEach(s=> titleChars.push(...charsOf(s)));
+      const meta   = ch.querySelector('.chapter__meta');
+      const price  = ch.querySelector('.chapter__price');
+      const link   = ch.querySelector('.chapter__link');
+      const tintSel = tints[ch.dataset.tint];
+
+      const tl = gsap.timeline({
+        scrollTrigger:{
+          trigger:ch, start:'top top', end:'+=90%',
+          scrub:true, pin:true, anticipatePin:1
+        }
+      });
+      // artwork reveal in first 40% of pin
+      tl.to(art, { clipPath:'inset(0%)', scale:1, ease:EASE }, 0);
+      tl.to({}, {}, .40);
+      // title char-split in first 35% of pin
+      tl.to(titleChars, { yPercent:0, ease:EASE, stagger:.012 }, 0);
+      tl.to({}, {}, .35);
+      // meta + price group, then link, fade/y staggered
+      tl.to([meta, price], { opacity:1, y:0, ease:EASE }, .40);
+      tl.to(link, { opacity:1, y:0, ease:EASE }, .52);
+      // continuous slow drift across the WHOLE pin so something always moves
+      tl.fromTo(grid,
+        { y:()=> window.innerHeight * .05 },
+        { y:()=> -window.innerHeight * .05, ease:'none', duration: tl.duration() }, 0);
+      if(i === 0){ pinTargets['#verken'] = tl.scrollTrigger; }
+
+      ScrollTrigger.create({
+        trigger:ch, start:'top 80%', end:'bottom 20%',
+        onEnter:()=>fadeTint(tintSel), onEnterBack:()=>fadeTint(tintSel)
+      });
+    });
+
+    // materia desktop: pinned parallax
+    const mtl = gsap.timeline({
+      scrollTrigger:{
+        trigger:'#canvas', start:'top top', end:'+=130%',
+        scrub:true, pin:true, anticipatePin:1
+      }
+    });
+    mtl.fromTo('#materiaOutline', { xPercent:8 }, { xPercent:-8, ease:'none' }, 0);
+    mtl.fromTo('#cutoutMain', { yPercent:4, scale:1.03 }, { yPercent:-4, scale:1, ease:'none' }, 0);
+    mtl.fromTo('#materiaShadow', { yPercent:6 }, { yPercent:-6, ease:'none' }, 0);
+    mtl.fromTo('#cutoutSub', { yPercent:-3 }, { yPercent:3, ease:'none' }, 0);
+    mtl.to(materiaTitleChars, { yPercent:0, ease:EASE, stagger:.02 }, 0);
+    mtl.to({}, {}, .4);
+    pinTargets['#canvas'] = mtl.scrollTrigger;
+
+    return ()=>{ delete pinTargets['#verken']; delete pinTargets['#canvas']; };
+  });
+
+  mm.add('(max-width:820px)', ()=>{
+    // mobile hero: NO pin, no zoom. One screen, scroll responds 1:1.
+    gsap.set('#heroArt', { scale:1 });
+    // exit parallax: the three collage pieces drift at different speeds
+    // as the hero scrolls away (transform only, ease none)
+    const heroExit = gsap.timeline({
+      scrollTrigger:{
+        trigger:'#hero', start:'top top', end:'bottom top',
+        scrub:true, invalidateOnRefresh:true
+      }
+    });
+    heroExit.to('#heroArt',       { y:()=> -window.innerHeight * .06, ease:'none' }, 0);
+    heroExit.to('#heroSideLeft',  { y:()=> -window.innerHeight * .10, ease:'none' }, 0);
+    heroExit.to('#heroSideRight', { y:()=> -window.innerHeight * .04, ease:'none' }, 0);
+
+    // mobile: normal flow, play on enter, reverse on leave-back
+    document.querySelectorAll('.chapter').forEach(ch=>{
+      const art    = ch.querySelector('.chapter__art');
+      const titleChars = [];
+      ch.querySelectorAll('.chapter__title .split').forEach(s=> titleChars.push(...charsOf(s)));
+      const meta   = ch.querySelector('.chapter__meta');
+      const price  = ch.querySelector('.chapter__price');
+      const link   = ch.querySelector('.chapter__link');
+      const tintSel = tints[ch.dataset.tint];
+
+      const tl = gsap.timeline({
+        scrollTrigger:{ trigger:ch, start:'top 72%', toggleActions:'play none none reverse' }
+      });
+      tl.to(art, { clipPath:'inset(0%)', scale:1, duration:DUR.slow, ease:EASE }, 0);
+      tl.to(titleChars, { yPercent:0, duration:DUR.base, ease:EASE, stagger:.03 }, .15);
+      tl.to([meta,price,link], { opacity:1, y:0, duration:DUR.base, ease:EASE, stagger:.08 }, .4);
+
+      ScrollTrigger.create({
+        trigger:ch, start:'top 60%', end:'bottom 40%',
+        onEnter:()=>fadeTint(tintSel), onEnterBack:()=>fadeTint(tintSel)
+      });
+    });
+
+    // materia mobile: enter reveal only
+    const mtl = gsap.timeline({
+      scrollTrigger:{ trigger:'#canvas', start:'top 72%', toggleActions:'play none none reverse' }
+    });
+    mtl.to(materiaTitleChars, { yPercent:0, duration:DUR.base, ease:EASE, stagger:.02 }, 0);
+  });
+
+  /* =========================================================
+     OM · one-time enter
+     ========================================================= */
+  gsap.to('#om .om__inner', {
+    opacity:1, y:0, duration:DUR.slow, ease:EASE,
+    scrollTrigger:{ trigger:'#om', start:'top 78%', once:true }
+  });
+}
+
+/* =========================================================
+   NAV state after 60px scroll
+   (plain passive listener: works with Lenis AND under reduced motion)
+   ========================================================= */
+const navEl = document.getElementById('nav');
+const syncNavState = ()=> navEl.classList.toggle('is-scrolled', window.scrollY > 60);
+window.addEventListener('scroll', syncNavState, { passive:true });
+syncNavState();
+</script>
+</body>
+</html>
